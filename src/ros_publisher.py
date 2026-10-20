@@ -24,10 +24,7 @@ from calibration_config import load_values
 
 
 class DetectionPublisher(Node):
-    def __init__(
-        self,
-        source,
-    ):
+    def __init__(self, camera_index=0):
         super().__init__("plate_contour_detection")
 
         self.bridge = CvBridge()
@@ -56,50 +53,43 @@ class DetectionPublisher(Node):
             10,
         )
 
-        self.cam = CameraSim(source)
+        self.camera = cv2.VideoCapture(camera_index)
 
-        self.cam.start(
-            self.process_frame,
-        )
+        if not self.camera.isOpened():
+            raise RuntimeError(f"Could not open camera {camera_index}.")
+
+        self.frame = None
+        self.display = None
+        self.mask = None
 
         self.timer = self.create_timer(
             1.0 / 30.0,
             self.timer_callback,
         )
 
-    def get_plate_transform(
-        self,
-        corners,
-    ):
-        corners = np.asarray(
-            corners,
-            dtype=np.float32,
-        )
+    def get_plate_transform(self, corners):
+        corners = np.asarray(corners, dtype=np.float32)
 
-        top_left = corners[0]
-        top_right = corners[1]
-        bottom_right = corners[2]
-        bottom_left = corners[3]
+        if corners.shape != (4, 2) or not np.isfinite(corners).all():
+            raise ValueError("Invalid plate corners.")
+
+        contour = corners.reshape(-1, 1, 2)
+
+        if abs(cv2.contourArea(contour)) < 10:
+            raise ValueError("Plate corners form a degenerate quadrilateral.")
+
+        top_left, top_right, bottom_right, bottom_left = corners
 
         width_top = np.linalg.norm(top_right - top_left)
-
         width_bottom = np.linalg.norm(bottom_right - bottom_left)
-
         height_left = np.linalg.norm(bottom_left - top_left)
-
         height_right = np.linalg.norm(bottom_right - top_right)
 
-        width = max(
-            int(width_top),
-            int(width_bottom),
-            1,
-        )
+        width = max(int(max(width_top, width_bottom)), 1)
+        height = max(int(max(height_left, height_right)), 1)
 
-        height = max(
-            int(height_left),
-            int(height_right),
-            1,
-        )
+        if width < 2 or height < 2:
+            raise ValueError("Detected plate is too small.")
 
         destination = np.array(
             [
@@ -111,19 +101,14 @@ class DetectionPublisher(Node):
             dtype=np.float32,
         )
 
-        matrix = cv2.getPerspectiveTransform(
-            corners,
-            destination,
-        )
+        matrix = cv2.getPerspectiveTransform(corners, destination)
+
+        if not np.isfinite(matrix).all() or abs(np.linalg.det(matrix)) < 1e-12:
+            raise ValueError("Singular perspective transformation.")
 
         inverse_matrix = np.linalg.inv(matrix)
 
-        return (
-            matrix,
-            inverse_matrix,
-            width,
-            height,
-        )
+        return matrix, inverse_matrix, width, height
 
     def map_regions_to_camera(
         self,
@@ -320,6 +305,28 @@ class DetectionPublisher(Node):
 
         corners = plate_result["corners"]
 
+        try:
+            self.get_plate_transform(corners)
+        except (ValueError, np.linalg.LinAlgError, cv2.error) as exc:
+            self.get_logger().warning(f"Invalid plate detection: {exc}")
+
+            output = image.copy()
+
+            cv2.putText(
+                output,
+                "INVALID PLATE DETECTION",
+                (20, 40),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.8,
+                (0, 0, 255),
+                2,
+                cv2.LINE_AA,
+            )
+
+            empty_mask = np.zeros(image.shape[:2], dtype=np.uint8)
+
+            return output, empty_mask
+
         margin = int(params["plate_margin"])
 
         plate_roi = crop_plate(
@@ -370,49 +377,35 @@ class DetectionPublisher(Node):
             camera_mask,
         )
 
-    def publish_cam(
-        self,
-        stamp,
-    ):
-        frame = self.cam.get_frame()
-
-        if frame is None:
+    def publish_cam(self, stamp):
+        if self.frame is None:
             return
 
         msg = self.bridge.cv2_to_imgmsg(
-            frame,
+            self.frame,
             encoding="bgr8",
         )
 
         msg.header.stamp = stamp
-
         self.publisher_cam.publish(msg)
 
-    def publish_plate_contour(
-        self,
-        stamp,
-    ):
-        display = self.cam.get_display()
-
-        if display is None:
+    def publish_plate_contour(self, stamp):
+        if self.display is None:
             return
 
         msg = self.bridge.cv2_to_imgmsg(
-            display,
+            self.display,
             encoding="bgr8",
         )
 
         msg.header.stamp = stamp
-
         self.publisher_plate_contour.publish(msg)
 
     def publish_mask_image(self, stamp):
-        mask = self.cam.get_mask()
-
-        if mask is None:
+        if self.mask is None:
             return
 
-        binary = (mask > 0).astype(np.uint8) * 255
+        binary = (self.mask > 0).astype(np.uint8) * 255
 
         msg = self.bridge.cv2_to_imgmsg(
             binary,
@@ -420,19 +413,13 @@ class DetectionPublisher(Node):
         )
 
         msg.header.stamp = stamp
-
         self.publisher_mask_image.publish(msg)
 
-    def publish_mask(
-        self,
-        stamp,
-    ):
-        mask = self.cam.get_mask()
-
-        if mask is None:
+    def publish_mask(self, stamp):
+        if self.mask is None:
             return
 
-        binary = (mask > 0).astype(np.uint8)
+        binary = (self.mask > 0).astype(np.uint8)
 
         height, width = binary.shape
 
@@ -442,7 +429,7 @@ class DetectionPublisher(Node):
             MultiArrayDimension(
                 label="height",
                 size=height,
-                stride=(height * width),
+                stride=height * width,
             ),
             MultiArrayDimension(
                 label="width",
@@ -455,48 +442,61 @@ class DetectionPublisher(Node):
 
         self.publisher_mask.publish(msg)
 
-    def timer_callback(
-        self,
-    ):
+    def camera_callback(self):
+        ret, frame = self.camera.read()
+
+        if not ret:
+            self.get_logger().warning("Failed to capture camera frame.")
+            return
+
+        display, mask = self.process_frame(frame)
+
+        self.frame = frame
+        self.display = display
+        self.mask = mask
+
+    def timer_callback(self):
+        self.camera_callback()
+
+        if self.frame is None:
+            return
+
         stamp = self.get_clock().now().to_msg()
 
         self.publish_plate_contour(stamp)
-
         self.publish_cam(stamp)
-
         self.publish_mask(stamp)
-
         self.publish_mask_image(stamp)
 
-    def destroy_node(
-        self,
-    ):
-        self.cam.stop()
+    def destroy_node(self):
+        if self.camera is not None:
+            self.camera.release()
 
         super().destroy_node()
 
 
-def main(
-    args=None,
-):
+def main(args=None):
     rclpy.init(args=args)
 
-    source = "./plate_dataset/image_00024.jpg"
-
-    node = DetectionPublisher(source)
+    node = None
 
     try:
+        node = DetectionPublisher(camera_index=6)
         rclpy.spin(node)
 
     except KeyboardInterrupt:
         pass
 
     finally:
-        node.destroy_node()
+        if node is not None:
+            node.destroy_node()
 
         if rclpy.ok():
             rclpy.shutdown()
 
+
+if __name__ == "__main__":
+    main()
 
 if __name__ == "__main__":
     main()

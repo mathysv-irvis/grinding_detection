@@ -1,8 +1,8 @@
 {
     "plate_margin": 25,
-    "intensity_min": 0,
+    "intensity_min": 59,
     "intensity_max": 90,
-    "merge_distance": 7,
+    "merge_distance": 6,
     "detection_mode": "contrast",
-    "contrast_threshold": 5
+    "contrast_threshold": 6
 }
