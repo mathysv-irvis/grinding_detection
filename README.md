@@ -183,4 +183,3 @@ For ROS2 integration, refer to:
 ```text
 src/ros_publisher.py
 ```
-```
