@@ -4,10 +4,11 @@ import numpy as np
 import time
 import cv2
 
+
 def triple_layout(mask, disp, frame):
 
-    min_width  = 800
-    max_width  = 1800
+    min_width = 800
+    max_width = 1800
     min_height = 400
     max_height = 900
 
@@ -22,7 +23,6 @@ def triple_layout(mask, disp, frame):
     rendered = []
 
     for name, img in images:
-
         if img.ndim == 2:
             img = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
 
@@ -38,7 +38,6 @@ def triple_layout(mask, disp, frame):
                 img = (img.astype(np.float32) * (255.0 / max_label)).astype(np.uint8)
             else:
                 img = img.astype(np.uint8)
-
 
         cv2.putText(
             img,
@@ -81,6 +80,7 @@ def triple_layout(mask, disp, frame):
 
     return canvas
 
+
 def process(fname):
 
     cam = CameraSim(fname)
@@ -88,8 +88,8 @@ def process(fname):
     time.sleep(1)
 
     while True:
-        mask  = cam.get_mask()
-        disp  = cam.get_display()
+        mask = cam.get_mask()
+        disp = cam.get_display()
         frame = cam.get_frame()
 
         canvas = triple_layout(mask, disp, frame)
@@ -99,6 +99,7 @@ def process(fname):
             break
 
     cam.stop()
+
 
 if __name__ == "__main__":
     img = "./ressources/top_view_depth_camera_camera_image_raw_20260610_174122.png"
