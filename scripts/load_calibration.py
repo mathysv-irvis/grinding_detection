@@ -25,6 +25,7 @@ def main():
 
     mask, polygons, result = process_image(plate, calibration)
     output_dir = Path(args.output_dir)
+    output_dir = "tmp" / output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(output_dir / "paint_mask.png"), mask)
     cv2.imwrite(str(output_dir / "paint_polygons.png"), result)
