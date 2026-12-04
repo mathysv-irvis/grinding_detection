@@ -12,15 +12,10 @@ from std_msgs.msg import (
 
 from cv_bridge import CvBridge
 
-from detection import (
-    CameraSim,
-    detect_plate,
-    crop_plate,
-    detect_paint,
-    draw_plate_roi,
-)
-
-from calibration_config import load_values
+from ..calibration.pipeline import detect_plate, crop_plate
+from ..detection.paint import detect_paint
+from ..detection.visualization import draw_plate_roi
+from ..calibration.ros_settings import load_values
 
 
 class DetectionPublisher(Node):

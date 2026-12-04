@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 
 
-CONFIG_PATH = Path(__file__).parent / "calibration_config.json"
+CONFIG_PATH = Path(__file__).resolve().parents[3] / "config" / "calibration_config.json"
 
 
 DEFAULT_VALUES = {

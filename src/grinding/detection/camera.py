@@ -4,12 +4,6 @@ import threading
 from abc import ABC, abstractmethod
 from pathlib import Path
 
-import rclpy
-
-from rclpy.node import Node
-from sensor_msgs.msg import Image
-from cv_bridge import CvBridge
-
 
 class BaseCamera(ABC):
     def __init__(
@@ -319,26 +313,39 @@ class CameraROS(BaseCamera):
             window_name=window_name,
         )
 
-        self.topic = topic
+        try:
+            import rclpy
+            from rclpy.node import Node
+            from sensor_msgs.msg import Image
+            from cv_bridge import CvBridge
+        except ImportError as exc:
+            raise ImportError(
+                "CameraROS requires a sourced ROS 2 environment with rclpy, "
+                "sensor_msgs, and cv_bridge."
+            ) from exc
+
+        self.rclpy = rclpy
+        self.image_type = Image
         self.bridge = CvBridge()
+        self.topic = topic
 
         self.latest_frame = None
         self.frame_lock = threading.Lock()
 
-        if not rclpy.ok():
-            rclpy.init()
+        if not self.rclpy.ok():
+            self.rclpy.init()
 
         self.node = Node(node_name)
 
         self.subscription = self.node.create_subscription(
-            Image,
+            self.image_type,
             self.topic,
             self.image_callback,
             10,
         )
 
         self.spin_thread = threading.Thread(
-            target=rclpy.spin,
+            target=self.rclpy.spin,
             args=(self.node,),
             daemon=True,
         )

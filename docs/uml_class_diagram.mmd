@@ -1,0 +1,390 @@
+---
+title: Grinding Vision — UML files, classes, functions and dependencies
+---
+classDiagram
+namespace calibration {
+  class file_calibration___init__ {
+    <<file: __init__.py>>
+    +package exports
+  }
+  class file_calibration_pipeline {
+    <<file: pipeline.py>>
+    +order_corners(points)
+    +create_plate_mask(image)
+    +find_plate_contour(mask, min_area)
+    +contour_to_corners(contour)
+    +detect_plate(image)
+    +crop_plate(image, corners, margin)
+    +extract_sample_lab(plate, x, y, radius)
+    +calculate_lab_gradient(lab)
+    +extract_sample_edge_strength(plate, x, y, radius)
+    +create_paint_mask(plate, calibration)
+    +draw_detection(plate, mask, sample_point)
+    +extract_paint_polygons(plate, calibration)
+    +extract_polygons(mask, min_area, epsilon_ratio)
+    +draw_polygons(image, polygons)
+  }
+  class file_calibration_ros_settings {
+    <<file: ros_settings.py>>
+    +load_values()
+    +save_values(values)
+  }
+  class file_calibration_storage {
+    <<file: storage.py>>
+    +get_calibration_path(name)
+    +list_calibrations()
+    +load_calibration(name)
+    +save_calibration(calibration, name)
+  }
+}
+namespace cli {
+  class file_cli___init__ {
+    <<file: __init__.py>>
+    +package exports
+  }
+  class file_cli_load_calibration {
+    <<file: load_calibration.py>>
+    +process_image(plate, calibration)
+    +main()
+  }
+}
+namespace detection {
+  class file_detection___init__ {
+    <<file: __init__.py>>
+    +package exports
+  }
+  class file_detection_camera {
+    <<file: camera.py>>
+    +defines BaseCamera
+    +defines CameraRunner
+    +defines CameraSim
+    +defines CameraROS
+  }
+  class class_detection_camera_BaseCamera {
+    <<class: BaseCamera>>
+    +__init__(self, window_name, exit_keys)
+    +open(self)
+    +read(self)
+    +release(self)
+    +_worker(self, process_frame, *args, **kwargs)
+    +start(self, process_frame, *args, **kwargs)
+    +stop(self)
+    +get_frame(self)
+    +get_display(self)
+    +get_mask(self)
+    +run(self, process_frame, *args, **kwargs)
+  }
+  file_detection_camera *-- class_detection_camera_BaseCamera : defines
+  class class_detection_camera_CameraRunner {
+    <<class: CameraRunner>>
+    +__init__(self, camera_index, window_name)
+    +open(self)
+    +read(self)
+    +release(self)
+  }
+  file_detection_camera *-- class_detection_camera_CameraRunner : defines
+  class class_detection_camera_CameraSim {
+    <<class: CameraSim>>
+    +__init__(self, source, window_name, loop_video)
+    +open(self)
+    +read(self)
+    +release(self)
+  }
+  file_detection_camera *-- class_detection_camera_CameraSim : defines
+  class class_detection_camera_CameraROS {
+    <<class: CameraROS>>
+    +__init__(self, topic, node_name, window_name)
+    +image_callback(self, msg)
+    +open(self)
+    +read(self)
+    +release(self)
+  }
+  file_detection_camera *-- class_detection_camera_CameraROS : defines
+  class file_detection_legacy {
+    <<file: legacy.py>>
+    +create_intensity_mask(image, intensity_min, intensity_max)
+    +merge_regions(mask, merge_distance)
+    +extract_label_polygons(labels, num_labels)
+    +polygons_mask(polygons, image_shape)
+    +polygon_frame(image, polygons, thickness)
+    +filter_intensity_range(image, intensity_min, intensity_max, merge_distance)
+  }
+  class file_detection_paint {
+    <<file: paint.py>>
+    +create_intensity_mask(image, intensity_min, intensity_max)
+    +create_contrast_mask(image, contrast_threshold, blur_size)
+    +merge_regions(mask, merge_distance)
+    +extract_paint_regions(mask)
+    +polygons_mask(regions, image_shape)
+    +detect_paint(image, intensity_min, intensity_max, merge_distance, detection_mode, contrast_threshold)
+  }
+  class file_detection_plate {
+    <<file: plate.py>>
+    +create_plate_mask(image, hsv_min, hsv_max)
+    +find_plate_contour(mask, min_area)
+    +order_corners(points)
+    +contour_to_corners(contour)
+    +detect_plate(image, hsv_min, hsv_max, min_area)
+    +crop_plate(image, corners, margin)
+  }
+  class file_detection_visualization {
+    <<file: visualization.py>>
+    +draw_plate(image, plate_result)
+    +draw_plate_roi(image, plate_result, margin)
+    +draw_paint_regions(image, regions)
+    +draw_paint_mask(image, mask)
+    +create_debug_view(image, plate_result, paint_result, margin)
+  }
+}
+namespace detection_filters {
+  class file_detection_filters___init__ {
+    <<file: __init__.py>>
+    +package exports
+  }
+  class file_detection_filters_background_mask {
+    <<file: background_mask.py>>
+    +background_mask(image)
+    +process_background(image)
+  }
+  class file_detection_filters_bit_mask {
+    <<file: bit_mask.py>>
+    +bit_mask(image, sigma)
+    +process_contrast(image)
+  }
+  class file_detection_filters_bw_mask {
+    <<file: bw_mask.py>>
+    +bw_mask(image, threshold)
+    +process_bw(image, threshold)
+  }
+  class file_detection_filters_color_mask {
+    <<file: color_mask.py>>
+    +bgr_to_hsv(color)
+    +color_mask(image, bgr_color, h_tol, s_tol, v_tol)
+    +process_color(image, bgr_color, h_tol, s_tol, v_tol)
+  }
+  class file_detection_filters_contour_mask {
+    <<file: contour_mask.py>>
+    +contour_mask(image)
+    +process_contour(image)
+  }
+  class file_detection_filters_gradient_mask {
+    <<file: gradient_mask.py>>
+    +gradient_mask(image)
+    +process_gradient(image)
+  }
+  class file_detection_filters_kmean_mask {
+    <<file: kmean_mask.py>>
+    +kmeans_mask(image, roi_mask, intensity, K)
+    +process_kmeans(image, roi_mask, intensity, K)
+  }
+  class file_detection_filters_lab_mask {
+    <<file: lab_mask.py>>
+    +lab_mask(image, b_low, b_high)
+    +process_lab(image, b_low, b_high)
+  }
+  class file_detection_filters_largest_component_mask {
+    <<file: largest_component_mask.py>>
+    +largest_component_mask(image, threshold)
+    +process_largest_component(image, threshold)
+  }
+  class file_detection_filters_morphology_mask {
+    <<file: morphology_mask.py>>
+    +morphology_mask(image, threshold, kernel_size, inverse)
+    +process_morphology(image, threshold, kernel_size, inverse)
+  }
+}
+namespace gui {
+  class file_gui___init__ {
+    <<file: __init__.py>>
+    +package exports
+  }
+  class file_gui_calibration {
+    <<file: calibration.py>>
+    +main()
+    +defines PaintCalibrationApp
+  }
+  class class_gui_calibration_PaintCalibrationApp {
+    <<class: PaintCalibrationApp>>
+    +__init__(self, root)
+    +build_ui(self)
+    +update_controls(self)
+    +open_image(self)
+    +open_video(self)
+    +open_camera(self)
+    +stop_source(self)
+    +send_camera_config(self)
+    +poll_camera(self)
+    +process_current_frame(self)
+    +update_detection(self)
+    +enable_sample_selection(self)
+    +on_preview_click(self, event)
+    +threshold_changed(self, value)
+    +edge_changed(self, value)
+    +area_changed(self, value)
+    +radius_changed(self, value)
+    +clear_sample(self)
+    +save_current_calibration(self)
+    +load_saved_calibration(self)
+    +toggle_playback(self)
+    +read_next_frame(self)
+    +export_mask(self)
+    +on_preview_resize(self, event)
+    +render_preview(self)
+    +close(self)
+  }
+  file_gui_calibration *-- class_gui_calibration_PaintCalibrationApp : defines
+  class file_gui_legacy_calibration_ui {
+    <<file: legacy_calibration_ui.py>>
+    +main()
+    +defines CalibrationUI
+  }
+  class class_gui_legacy_calibration_ui_CalibrationUI {
+    <<class: CalibrationUI>>
+    +__init__(self, root)
+    +create_ui(self)
+    +mode_changed(self, event)
+    +slider_changed(self, name, value)
+    +reset(self)
+  }
+  file_gui_legacy_calibration_ui *-- class_gui_legacy_calibration_ui_CalibrationUI : defines
+  class file_gui_workers {
+    <<file: workers.py>>
+    +put_latest(target_queue, item)
+    +camera_worker(camera_index, processing_queue, raw_queue, stop_event)
+    +processing_worker(processing_queue, result_queue, config_queue, stop_event)
+  }
+}
+namespace root {
+  class file___init__ {
+    <<file: __init__.py>>
+    +package exports
+  }
+  class file_config {
+    <<file: config.py>>
+    +package exports
+  }
+}
+namespace ros {
+  class file_ros___init__ {
+    <<file: __init__.py>>
+    +package exports
+  }
+  class file_ros_publisher {
+    <<file: publisher.py>>
+    +main(args)
+    +defines DetectionPublisher
+  }
+  class class_ros_publisher_DetectionPublisher {
+    <<class: DetectionPublisher>>
+    +__init__(self, camera_index)
+    +get_plate_transform(self, corners)
+    +map_regions_to_camera(self, regions, corners, margin)
+    +create_camera_mask(self, regions, image_shape)
+    +draw_paint_regions(self, image, regions)
+    +process_frame(self, image)
+    +publish_cam(self, stamp)
+    +publish_plate_contour(self, stamp)
+    +publish_mask_image(self, stamp)
+    +publish_mask(self, stamp)
+    +camera_callback(self)
+    +timer_callback(self)
+    +destroy_node(self)
+  }
+  file_ros_publisher *-- class_ros_publisher_DetectionPublisher : defines
+}
+file_gui_calibration ..> file_calibration_pipeline : calls detection functions
+file_gui_calibration ..> file_calibration_storage : loads and saves
+file_gui_calibration ..> file_gui_workers : starts workers
+file_gui_workers ..> file_calibration_pipeline : processes frames
+file_ros_publisher ..> file_calibration_pipeline : detects and crops plate
+file_ros_publisher ..> file_detection_paint : segments paint
+file_ros_publisher ..> file_detection_visualization : draws ROI
+file_ros_publisher ..> file_calibration_ros_settings : loads ROS settings
+file_calibration_pipeline ..> file_config : uses defaults
+file_calibration_storage ..> file_config : uses paths and defaults
+file_cli_load_calibration ..> file_calibration_pipeline : runs pipeline
+file_cli_load_calibration ..> file_calibration_storage : loads calibration
+file_detection___init__ ..> file_detection_paint : re-exports
+file_detection___init__ ..> file_detection_plate : re-exports
+file_detection___init__ ..> file_detection_camera : re-exports
+file_detection___init__ ..> file_detection_visualization : re-exports
+file___init__ ..> file_calibration___init__ : public API
+file___init__ ..> file_detection___init__ : public API
+file___init__ ..> file_gui___init__ : public API
+class_detection_camera_BaseCamera <|-- class_detection_camera_CameraRunner : inheritance
+class_detection_camera_BaseCamera <|-- class_detection_camera_CameraSim : inheritance
+class_detection_camera_BaseCamera <|-- class_detection_camera_CameraROS : inheritance
+class_gui_calibration_PaintCalibrationApp ..> file_calibration_pipeline : invokes
+class_gui_calibration_PaintCalibrationApp ..> file_calibration_storage : persists
+class_gui_calibration_PaintCalibrationApp ..> file_gui_workers : multiprocessing
+class_ros_publisher_DetectionPublisher ..> file_calibration_pipeline : process_frame
+class_ros_publisher_DetectionPublisher ..> file_detection_paint : process_frame
+
+namespace project_root {
+  class pyproject_toml {
+    <<build and install config>>
+    +package: grinding
+    +editable_install: pip install -e .
+    +entry_points: grinding-calibrate
+    +entry_points: grinding-load-calibration
+    +entry_points: grinding-ros-publisher
+  }
+  class README_md {
+    <<user documentation>>
+    +installation
+    +CLI usage
+    +import migration
+  }
+  class calibrations_json {
+    <<data folder>>
+    +default.json
+    +example_calibration.json
+  }
+  class config_json {
+    <<runtime settings>>
+    +calibration_config.json
+  }
+}
+namespace scripts {
+  class script_launch_calibration {
+    <<file: launch_calibration.py>>
+    +main()
+  }
+  class script_load_calibration {
+    <<file: load_calibration.py>>
+    +main()
+    +process_image(plate, calibration)
+  }
+  class script_ros_publisher {
+    <<file: ros_publisher.py>>
+    +main()
+  }
+}
+namespace examples {
+  class example_integration {
+    <<file: example_integration.py>>
+    +process_frame(frame, intensity_min, intensity_max, merge_distance, mode, contrast_threshold)
+    +main()
+  }
+}
+
+script_launch_calibration ..> file_gui_calibration : launches GUI
+script_launch_calibration ..> file_config : reads calibration path
+script_load_calibration ..> file_cli_load_calibration : delegates
+script_ros_publisher ..> file_ros_publisher : delegates
+example_integration ..> file_detection_camera : uses CameraSim
+example_integration ..> file_detection_paint : calls detect_paint
+example_integration ..> file_detection_visualization : draws regions
+file_calibration_ros_settings ..> config_json : reads and writes
+file_calibration_storage ..> calibrations_json : reads and writes
+file_detection_filters___init__ ..> file_detection_filters_background_mask : re-exports
+file_detection_filters___init__ ..> file_detection_filters_bit_mask : re-exports
+file_detection_filters___init__ ..> file_detection_filters_bw_mask : re-exports
+file_detection_filters___init__ ..> file_detection_filters_color_mask : re-exports
+file_detection_filters___init__ ..> file_detection_filters_contour_mask : re-exports
+file_detection_filters___init__ ..> file_detection_filters_gradient_mask : re-exports
+file_detection_filters___init__ ..> file_detection_filters_kmean_mask : re-exports
+file_detection_filters___init__ ..> file_detection_filters_lab_mask : re-exports
+file_detection_filters___init__ ..> file_detection_filters_largest_component_mask : re-exports
+file_detection_filters___init__ ..> file_detection_filters_morphology_mask : re-exports
+class_gui_legacy_calibration_ui_CalibrationUI ..> file_calibration_ros_settings : reads settings

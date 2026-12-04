@@ -1,185 +1,129 @@
-# Grinding Detection
+# Grinding Vision
 
-A simple computer vision pipeline for grinding detection, supporting **live cameras**, **images**, and **videos**.
+Python package for plate detection, paint segmentation, calibration, and optional ROS 2 publishing.
 
-The library provides:
-
-- A threaded camera interface (`CameraSim`)
-- A configurable image-processing pipeline
-- Access to the original frame, processed visualization, and binary detection mask
-- Reusable image-processing filters
-- A ROS2 publisher example for integration with other systems
-
----
-
-# Project Structure
+## Package layout
 
 ```text
-.
-├── example_integration.py
+grinding-project/
+├── pyproject.toml
 ├── README.md
-├── ressources/
-│
+├── config/
+│   └── calibration_config.json       # created/updated by the legacy ROS settings UI
+├── calibrations/                     # named paint calibration JSON files
+├── plate_dataset/                    # sample images
+├── scripts/
+│   ├── launch_calibration.py
+│   ├── load_calibration.py
+│   └── ros_publisher.py
+├── example_integration.py
 └── src/
-    ├── detection/
-    │   ├── camera.py
-    │   ├── detection.py
-    │   └── filter/
-    │
-    └── ros_publisher.py
+    └── grinding/
+        ├── __init__.py                # stable public API
+        ├── config.py                  # package defaults and project paths
+        ├── detection/                 # plate, paint, camera, visualization, filters
+        ├── calibration/               # calibration image pipeline and persistence
+        ├── gui/                       # Tkinter UI and multiprocessing workers
+        └── ros/                       # optional ROS 2 integration
 ```
 
----
+## Install
 
-# Installation
+Use Python 3.10 or newer. From the project root:
 
-Make sure the required Python dependencies are installed before running the examples.
-
-The project should be run from its root directory so that the `src` and `ressources` paths resolve correctly.
-
----
-
-# Camera Usage
-
-The `CameraSim` class provides a common interface for processing images, video files, and live camera streams.
-
-## Image
-
-```python
-from detection import CameraSim
-from detection.detection import filter_kmeans_augmented
-
-cam = CameraSim("ressources/image.png")
-
-cam.start(
-    filter_kmeans_augmented,
-    cluster=1,
-    K=4,
-    max_component=1400,
-)
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -e .
 ```
 
-## Video
+The package is installed in editable mode. Imports no longer depend on launching Python from a particular subdirectory.
 
-```python
-cam = CameraSim("ressources/video.mp4")
+## Launch calibration
 
-cam.start(
-    filter_kmeans_augmented,
-    cluster=1,
-    K=4,
-    max_component=1400,
-)
+```bash
+grinding-calibrate
 ```
 
-## Live Camera
+Or:
 
-Pass the camera device index to use a live camera.
-
-```python
-cam = CameraSim(0)
-
-cam.start(
-    filter_kmeans_augmented,
-    cluster=1,
-    K=4,
-    max_component=1400,
-)
+```bash
+python scripts/launch_calibration.py
 ```
 
----
+Named calibration files are stored in `calibrations/`.
 
-# Retrieving Results
+## Apply a saved calibration
 
-Image processing runs in a background thread. You can retrieve the latest results at any time without managing the processing loop yourself.
-
-```python
-frame = cam.get_frame()      # Original image
-display = cam.get_display()  # Colored detection visualization
-mask = cam.get_mask()        # Binary detection mask
+```bash
+grinding-load-calibration --calibration example_calibration --image plate_dataset/image_00022.jpg
 ```
 
-The mask represents the detected grinding area.
+Optional output directory:
 
----
+```bash
+grinding-load-calibration --calibration example_calibration --image plate_dataset/image_00022.jpg --output-dir output
+```
 
-# Display Example
-
-The following example continuously displays the processed visualization:
+## Reusable API
 
 ```python
 import cv2
+from grinding import (
+    create_paint_mask,
+    load_calibration,
+    extract_polygons,
+    draw_polygons,
+)
 
-while True:
-    frame = cam.get_frame()
-    display = cam.get_display()
-    mask = cam.get_mask()
-
-    if display is not None:
-        cv2.imshow("Detection", display)
-
-    if cv2.waitKey(1) == 27:
-        break
-
-cam.stop()
-cv2.destroyAllWindows()
+plate = cv2.imread("plate_dataset/image_00022.jpg")
+calibration = load_calibration("example_calibration")
+mask = create_paint_mask(plate, calibration)
+polygons = extract_polygons(mask, min_area=1, epsilon_ratio=0.01)
+result = draw_polygons(plate, polygons)
 ```
 
-Press `ESC` to stop the display loop.
+The top-level `grinding` package is the supported public import facade. Internal modules can also be imported explicitly, for example `from grinding.calibration.pipeline import create_paint_mask`.
 
----
+## Camera example
 
-# Filters
-
-The `src/detection/filter/` directory contains reusable image-processing modules, including:
-
-- Background removal
-- Color filtering
-- KMeans segmentation
-- Morphological operations
-- Largest connected-component extraction
-- Contour extraction
-- Gradient filtering
-- LAB filtering
-
-These filters are combined inside `filter_kmeans_augmented()` to generate the final detection mask.
-
-The pipeline parameters can be adjusted when calling `cam.start()`.
-
----
-
-# ROS2 Publisher
-
-The ROS2 integration example is available in:
-
-```text
-src/ros_publisher.py
+```bash
+python example_integration.py 0
+python example_integration.py path/to/video.mp4 --mode contrast
+python example_integration.py path/to/image.jpg
 ```
 
-It publishes detection results as ROS2 topics at approximately **30 Hz**.
+Press `ESC` to stop. The `CameraSim` class handles image, video, and camera sources through the same API.
 
-| Topic | Type | Description |
-|---|---|---|
-| `/detection/cam` | `sensor_msgs/Image` | Original camera frame |
-| `/detection/plate_contour` | `sensor_msgs/Image` | Detection visualization |
-| `/detection/mask` | `std_msgs/UInt8MultiArray` | Binary detection mask (0/1) |
+## Optional ROS 2 integration
 
-The binary mask is published as a flattened matrix, with its dimensions stored in the message's `layout` field.
+The ROS publisher requires a sourced ROS 2 environment that provides `rclpy`, `sensor_msgs`, `std_msgs`, and `cv_bridge`. These are intentionally not installed through the Python package dependencies.
 
----
-
-# Example Integration
-
-A complete Python usage example is available in:
-
-```text
-example_integration.py
+```bash
+source /opt/ros/<your_ros_distribution>/setup.bash
+python -m pip install -e .
+grinding-ros-publisher
 ```
 
-It demonstrates how to initialize the camera interface, start the detection pipeline, and retrieve the processing results.
+The camera ROS interface is also optional: importing `grinding` does not require ROS 2. `CameraROS` raises a clear `ImportError` only when instantiated without ROS 2 dependencies.
 
-For ROS2 integration, refer to:
+## Import migration
 
-```text
-src/ros_publisher.py
-```
+| Old import | New import |
+|---|---|
+| `from src import create_paint_mask` | `from grinding import create_paint_mask` |
+| `from src.selection_tool import PaintCalibrationApp` | `from grinding.gui.calibration import PaintCalibrationApp` |
+| `from src.detection import CameraSim` | `from grinding import CameraSim` or `from grinding.detection import CameraSim` |
+| `from src.detection.paint import detect_paint` | `from grinding.detection.paint import detect_paint` |
+| `from src.calibration_config import load_values` | `from grinding.calibration.ros_settings import load_values` |
+| old `src/detection/detection.py` functions | `from grinding.detection.legacy import ...` |
+
+Do not import from the old `src` package. Use the `grinding` public API or an explicit submodule path.
+
+## Notes on preserved legacy code
+
+- `grinding.detection.legacy` keeps the older intensity-range detection functions separate from the current paint-detection pipeline.
+- `grinding.gui.legacy_calibration_ui` retains the separate legacy calibration UI.
+- The old example referenced `filter_kmeans_augmented`, which is not implemented in the uploaded source. The replacement example uses the existing `detect_paint` pipeline instead.
+- Detection algorithms were moved without intentionally changing their thresholds or processing steps. The ROS publisher imports were corrected to use the plate detector that returns the `found/corners` result it expects.

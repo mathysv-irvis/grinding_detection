@@ -1,7 +1,7 @@
 import tkinter as tk
 from tkinter import ttk
 
-from calibration_config import (
+from ..calibration.ros_settings import (
     DEFAULT_VALUES,
     load_values,
     save_values,

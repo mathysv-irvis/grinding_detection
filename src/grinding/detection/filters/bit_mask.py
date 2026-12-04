@@ -1,11 +1,7 @@
 import cv2
-import numpy as np
 
 
-def bit_mask(
-    image,
-    sigma=0.5
-):
+def bit_mask(image, sigma=0.5):
     if image.ndim == 3:
         gray = cv2.cvtColor(
             image,
