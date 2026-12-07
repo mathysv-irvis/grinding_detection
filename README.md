@@ -153,21 +153,25 @@ detector = PaintDetection(
 )
 
 output = detector.process(image)
+
+mask = output.mask
+polygons = output.polygons
+result = output.image
+info = output.data
 ```
 
-### AI detection
+### Design principle
 
-AI-based detection can use the same wrapper.
+All detection implementations share the same output structure:
 
-The AI model only needs to generate a mask with the same dimensions as its input image.
+- `image`: processed image with polygon visualization.
+- `mask`: final binary mask.
+- `polygons`: extracted polygon data.
+- `data`: additional processing information.
 
-The remaining operations, including polygon extraction and visualization, are handled by `VisionWrapper`.
-
-This allows traditional and AI-based detection to share the same output interface.
+To implement a new detection method, inherit from `VisionWrapper` and override `_process_mask()`. The rest of the pipeline is reused automatically.
 
 ## Architecture and UML
-
-The vision architecture uses a shared processing pipeline. Detection algorithms only implement mask generation, while the wrapper handles the remaining processing steps.
 
 ### Class diagram
 
@@ -231,17 +235,6 @@ sequenceDiagram
     Detection-->>Wrapper: result image
     Wrapper-->>User: VisionResult
 ```
-
-### Design principle
-
-All detection implementations share the same output structure:
-
-- `image`: processed image with polygon visualization.
-- `mask`: final binary mask.
-- `polygons`: extracted polygon data.
-- `data`: additional processing information.
-
-To implement a new detection method, inherit from `VisionWrapper` and override `_process_mask()`. The rest of the pipeline is reused automatically.
 
 ## Python API
 
