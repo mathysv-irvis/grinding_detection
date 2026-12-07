@@ -16,8 +16,6 @@ from .visualization import (
     create_debug_view,
 )
 
-from .processing import process_image
-
 __all__ = [
     "BaseCamera",
     "CameraRunner",
@@ -36,5 +34,4 @@ __all__ = [
     "draw_paint_regions",
     "draw_paint_mask",
     "create_debug_view",
-    "process_image",
 ]

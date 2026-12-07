@@ -23,8 +23,8 @@ from .detection import (
     draw_paint_regions,
     draw_paint_mask,
     create_debug_view,
-    process_image,
 )
+
 from .calibration import (
     order_corners,
     create_plate_mask,
@@ -46,6 +46,7 @@ from .calibration import (
     save_calibration,
 )
 
+from .vision import PaintDetection
 
 __all__ = [
     "CALIBRATION_DIR",
@@ -87,7 +88,7 @@ __all__ = [
     "load_calibration",
     "save_calibration",
     "PaintCalibrationApp",
-    "process_image",
+    "PaintDetection",
 ]
 
 

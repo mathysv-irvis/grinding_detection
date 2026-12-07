@@ -6,7 +6,7 @@ import cv2
 from grinding import (
     list_calibrations,
     load_calibration,
-    process_image,
+    PaintDetection,
 )
 
 
@@ -23,7 +23,12 @@ def main():
     if plate is None:
         raise FileNotFoundError(f"Could not read image: {args.image}")
 
-    mask, polygons, result = process_image(plate, calibration)
+    detector = PaintDetection(calibration)
+    output = detector.process(plate)
+    mask = output.mask
+    polygons = output.polygons
+    result = output.image
+
     output_dir = Path(args.output_dir)
     output_dir = "tmp" / output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
