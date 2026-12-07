@@ -239,7 +239,6 @@ sequenceDiagram
 ## Python API
 
 The top-level `grinding` package provides the public API for commonly used functionality.
-```
 
 ### Explicit module imports
 
@@ -250,6 +249,5 @@ from grinding.calibration import load_calibration
 from grinding.detection import create_paint_mask
 from grinding.vision import VisionWrapper, VisionResult
 ```
-
 The `grinding` package is the supported import root. Avoid importing from the old `src` package.
 
