@@ -242,34 +242,27 @@ The class diagram shows the inheritance structure and the responsibilities of ea
 classDiagram
     class VisionWrapper {
         <<abstract>>
-        +mask_processor: Callable
-        +plate_crop: bool
-        +min_area: float
-        +epsilon_ratio: float
-        +process(image, args, kwargs) VisionResult
-        #_process_mask(image) ndarray
-        -_roi_plate(image)
-        -_format_input(image)
-        -_format_mask(mask, shape)
-        -_restore_mask(mask, shape, offset)
-        -_empty_result(image)
+        +mask_processor : Callable
+        +plate_crop : bool
+        +process(image, args, kwargs) : VisionResult
+        #_process_mask(image) : ndarray
     }
 
     class PaintDetection {
         +calibration
-        +_process_mask(image) ndarray
+        +_process_mask(image) : ndarray
     }
 
     class AIPlateDetection {
         +model
-        +_process_mask(image) ndarray
+        +_process_mask(image) : ndarray
     }
 
     class VisionResult {
-        +image: ndarray
-        +mask: ndarray
-        +polygons: list
-        +data: dict
+        +image : ndarray
+        +mask : ndarray
+        +polygons : list
+        +data : dict
     }
 
     VisionWrapper <|-- PaintDetection
