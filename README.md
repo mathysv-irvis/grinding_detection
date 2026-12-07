@@ -14,9 +14,6 @@ grinding/
 ├── config/
 │   └── calibration_config.json
 ├── docs/
-│   ├── PROJECT_TREE.md
-│   ├── REFACTOR_NOTES.md
-│   └── uml_class_diagram.mmd
 ├── plate_dataset/
 ├── scripts/
 │   ├── launch_calibration.py
@@ -29,30 +26,10 @@ grinding/
         ├── __init__.py
         ├── config.py
         ├── calibration/
-        │   ├── __init__.py
-        │   ├── pipeline.py
-        │   ├── ros_settings.py
-        │   └── storage.py
         ├── detection/
-        │   ├── __init__.py
-        │   ├── camera.py
-        │   ├── legacy.py
-        │   ├── paint.py
-        │   ├── plate.py
-        │   ├── visualization.py
-        │   └── filters/
         ├── gui/
-        │   ├── __init__.py
-        │   ├── calibration.py
-        │   ├── legacy_calibration_ui.py
-        │   └── workers.py
         ├── ros/
-        │   ├── __init__.py
-        │   └── publisher.py
         └── vision/
-            ├── __init__.py
-            ├── processing.py
-            └── wrapper.py
 ```
 
 ## Installation
@@ -123,48 +100,6 @@ The main component is `VisionWrapper`.
 
 Its purpose is to standardize image inputs and outputs and centralize the processing steps shared by different detection methods.
 
-### Processing pipeline
-
-```text
-Input Image
-    |
-    v
-VisionWrapper.process()
-    |
-    v
-Input Formatting
-    |
-    v
-Plate Detection / ROI Cropping
-    |
-    v
-Mask Generation
-    |
-    +-------------------------+
-    |                         |
-    v                         v
-Traditional Detection    AI Detection
-    |                         |
-    v                         v
-Paint Mask Function      AI Model
-    |                         |
-    +------------+------------+
-                 |
-                 v
-            Mask Formatting
-                 |
-                 v
-           ROI Restoration
-                 |
-                 v
-          Polygon Extraction
-                 |
-                 v
-          Polygon Visualization
-                 |
-                 v
-             VisionResult
-```
 
 ### VisionWrapper
 
@@ -311,38 +246,6 @@ To implement a new detection method, inherit from `VisionWrapper` and override `
 ## Python API
 
 The top-level `grinding` package provides the public API for commonly used functionality.
-
-### Calibration and paint detection
-
-```python
-import cv2
-
-from grinding import (
-    load_calibration,
-    create_paint_mask,
-    extract_polygons,
-    draw_polygons,
-)
-
-image = cv2.imread("plate_dataset/image_00022.jpg")
-
-calibration = load_calibration("example_calibration")
-
-mask = create_paint_mask(
-    image,
-    calibration,
-)
-
-polygons = extract_polygons(
-    mask,
-    min_area=1,
-    epsilon_ratio=0.01,
-)
-
-result = draw_polygons(
-    image.copy(),
-    polygons,
-)
 ```
 
 ### Explicit module imports
@@ -357,82 +260,3 @@ from grinding.vision import VisionWrapper, VisionResult
 
 The `grinding` package is the supported import root. Avoid importing from the old `src` package.
 
-## Camera integration
-
-The `CameraSim` class provides a common interface for image, video, and camera sources.
-
-Run the integration example:
-
-```bash
-python example_integration.py 0
-```
-
-Using a video:
-
-```bash
-python example_integration.py path/to/video.mp4 --mode contrast
-```
-
-Using an image:
-
-```bash
-python example_integration.py path/to/image.jpg
-```
-
-Press `ESC` to stop the application.
-
-## Optional ROS 2 integration
-
-ROS 2 support is separated from the main vision package.
-
-The ROS publisher requires a sourced ROS 2 environment providing:
-
-- `rclpy`
-- `sensor_msgs`
-- `std_msgs`
-- `cv_bridge`
-
-These dependencies are intentionally not installed through the standard Python package dependencies.
-
-Source your ROS 2 environment:
-
-```bash
-source /opt/ros/<your_ros_distribution>/setup.bash
-```
-
-Install the package:
-
-```bash
-python -m pip install -e .
-```
-
-The ROS integration is available through:
-
-```python
-from grinding.ros import publisher
-```
-
-The main `grinding` package does not require ROS 2 just to import its standard detection and calibration functionality.
-
-## Import migration
-
-| Old import | New import |
-|---|---|
-| `from src import create_paint_mask` | `from grinding import create_paint_mask` |
-| `from src.selection_tool import PaintCalibrationApp` | `from grinding.gui.calibration import PaintCalibrationApp` |
-| `from src.detection import CameraSim` | `from grinding import CameraSim` or `from grinding.detection import CameraSim` |
-| `from src.detection.paint import detect_paint` | `from grinding.detection.paint import detect_paint` |
-| `from src.calibration_config import load_values` | `from grinding.calibration.ros_settings import load_values` |
-| Old detection functions | `from grinding.detection.legacy import ...` |
-
-## Development notes
-
-- `grinding.detection` contains the detection algorithms, camera handling, visualization, and filters.
-- `grinding.calibration` contains calibration processing, loading, and persistence.
-- `grinding.gui` contains the calibration interface and its workers.
-- `grinding.vision` contains the reusable vision wrapper and standardized processing pipeline.
-- `grinding.ros` contains optional ROS 2 integration.
-- `grinding.detection.legacy` preserves older intensity-range detection functionality.
-- `grinding.gui.legacy_calibration_ui` preserves the separate legacy calibration interface.
-
-Generated files such as `__pycache__` and `*.egg-info` are installation/runtime artifacts and do not belong in the documented source structure.
