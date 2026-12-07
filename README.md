@@ -230,6 +230,91 @@ The remaining operations, including polygon extraction and visualization, are ha
 
 This allows traditional and AI-based detection to share the same output interface.
 
+## Architecture and UML
+
+The vision architecture uses a shared processing pipeline. Detection algorithms only implement mask generation, while the wrapper handles the remaining processing steps.
+
+### Class diagram
+
+The class diagram shows the inheritance structure and the responsibilities of each class.
+
+```mermaid
+classDiagram
+    class VisionWrapper {
+        <<abstract>>
+        +mask_processor: Callable
+        +plate_crop: bool
+        +min_area: float
+        +epsilon_ratio: float
+        +process(image, args, kwargs) VisionResult
+        #_process_mask(image) ndarray
+        -_roi_plate(image)
+        -_format_input(image)
+        -_format_mask(mask, shape)
+        -_restore_mask(mask, shape, offset)
+        -_empty_result(image)
+    }
+
+    class PaintDetection {
+        +calibration
+        +_process_mask(image) ndarray
+    }
+
+    class AIPlateDetection {
+        +model
+        +_process_mask(image) ndarray
+    }
+
+    class VisionResult {
+        +image: ndarray
+        +mask: ndarray
+        +polygons: list
+        +data: dict
+    }
+
+    VisionWrapper <|-- PaintDetection
+    VisionWrapper <|-- AIPlateDetection
+    VisionWrapper --> VisionResult : returns
+```
+
+### PaintDetection processing sequence
+
+This sequence diagram illustrates how `PaintDetection` uses the inherited `process()` method and provides its own `_process_mask()` implementation.
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant Wrapper as VisionWrapper
+    participant Paint as PaintDetection
+    participant Detection as Detection Functions
+
+    User->>Wrapper: process(image)
+    Wrapper->>Wrapper: _format_input(image)
+    Wrapper->>Wrapper: _roi_plate(image)
+    Wrapper->>Paint: _process_mask(roi_image)
+    Paint->>Detection: create_paint_mask(image, calibration)
+    Detection-->>Paint: mask
+    Paint-->>Wrapper: mask
+    Wrapper->>Wrapper: _format_mask(mask)
+    Wrapper->>Wrapper: _restore_mask(mask)
+    Wrapper->>Detection: extract_polygons(mask)
+    Detection-->>Wrapper: polygons
+    Wrapper->>Detection: draw_polygons(image, polygons)
+    Detection-->>Wrapper: result image
+    Wrapper-->>User: VisionResult
+```
+
+### Design principle
+
+All detection implementations share the same output structure:
+
+- `image`: processed image with polygon visualization.
+- `mask`: final binary mask.
+- `polygons`: extracted polygon data.
+- `data`: additional processing information.
+
+To implement a new detection method, inherit from `VisionWrapper` and override `_process_mask()`. The rest of the pipeline is reused automatically.
+
 ## Python API
 
 The top-level `grinding` package provides the public API for commonly used functionality.
